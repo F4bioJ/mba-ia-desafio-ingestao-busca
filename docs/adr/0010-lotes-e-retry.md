@@ -13,7 +13,8 @@
 - **Lotes de 20 chunks** com `add_documents`, com o progresso impresso ("lote 3/4 gravado").
 - **Retry com `tenacity`** em cada lote, até **5 tentativas**, **só para erros transitórios**: `RateLimitError`, `ResourceExhausted`, `ServiceUnavailable`, `DeadlineExceeded`, timeouts, falhas de conexão e códigos HTTP 408, 429 e 5xx, procurados também na cadeia de causas da exceção. Chave inválida ou modelo inexistente falham na hora.
 - **Espera:** se a mensagem de erro traz a dica do servidor ("retry in Ns"), a espera é essa dica + 1 s, com teto de 90 s. Sem dica, backoff exponencial de 2 a 30 s.
-- **Mensagens curtas:** o aviso de retry e o erro final mostram só o tipo e a primeira linha da exceção. As do Google trazem o objeto de quota inteiro.
+- **Mensagens curtas:** o aviso de retry e o erro final mostram só o tipo e a primeira linha da exceção (`short_error`). As do Google trazem o objeto de quota inteiro.
+- **Nenhuma chamada à API fora do retry:** a dimensão dos vetores, gravada no `cmetadata`, vem do banco (`vector_dims`), e não de uma chamada extra a `embed_query`, que poderia receber um 429 depois de todos os lotes gravados.
 - **Embeddings do Gemini com `transport="rest"`.** Com REST, nenhum canal gRPC é criado e o traceback some. O 429 continua chegando com `code=429` e com a dica "retry in Ns" na cadeia de causas, então o retry funciona igual.
 - Se todas as tentativas falharem, a collection fica `incomplete` (ADR 0004) e a próxima execução refaz a ingestão.
 

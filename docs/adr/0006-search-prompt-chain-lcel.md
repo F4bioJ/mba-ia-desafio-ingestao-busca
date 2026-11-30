@@ -15,9 +15,11 @@ O esqueleto do repositório base define `search_prompt(question=None)` em `searc
       | PromptTemplate.from_template(PROMPT_TEMPLATE)
       | llm
       | StrOutputParser()
+      | RunnableLambda(normalizar_resposta)
   ```
 
   `retrieve` chama `store.similarity_search_with_score(pergunta, k=10)`, repassa os pares `(Document, score)` ao gancho `on_results` (usado pelo modo debug) e devolve os textos concatenados.
+- `normalizar_resposta` tira os espaços das pontas e, **só quando o miolo é a frase padrão**, as aspas em volta dela. O prompt mostra a frase entre aspas, e o modelo às vezes as repete, mas o enunciado pede a frase exata. Qualquer outra resposta passa intacta.
 - `search_prompt(question=None, debug=None)`:
   - sem `question`, devolve a chain, e o `chat.py` chama `chain.invoke(pergunta)`;
   - com `question`, devolve a resposta pronta (`str`);
@@ -32,6 +34,7 @@ O esqueleto do repositório base define `search_prompt(question=None)` em `searc
 
 ## Consequências
 
-- `build_chain` é pura e é testada com um store falso e um LLM falso (`tests/test_search.py`), conferindo `k == 10`, o separador entre trechos e o template intacto.
+- `build_chain` é pura e é testada com um store falso e um LLM falso (`tests/test_search.py`), conferindo `k == 10`, o separador entre trechos, o template intacto e a frase padrão sem aspas.
+- O chat e o validador recebem o mesmo texto já normalizado, então o validador compara a frase padrão de forma estrita: o que ele mede é o que o usuário vê.
 - O mesmo `search_prompt()` serve ao chat, ao validador ponta a ponta e a um uso direto: `python -c "from search import search_prompt; print(search_prompt('...'))"`, com `src/` no `PYTHONPATH`.
 - A chain é sem estado. Cada `invoke` é uma pergunta independente (ADR 0009).

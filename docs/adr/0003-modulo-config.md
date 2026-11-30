@@ -14,7 +14,8 @@ Criar `src/config.py`, importado pelos três scripts, com:
 - `ConfigError`: reúne **todos** os problemas encontrados (chave ausente, `LLM_PROVIDER` inválido, `LLM_TEMPERATURE` não numérica, `OPENAI_REASONING_EFFORT` inválido, PDF inexistente na ingestão) numa única mensagem.
 - `get_embeddings()` e `get_chat_model()`: as factories dos dois provedores. `chat_model_kwargs()` e `accepts_temperature()` decidem quais parâmetros vão para cada modelo (ADR 0008).
 - `collection_name()` e `get_vector_store()`: o nome da collection por modelo e o `PGVector` com `use_jsonb=True`.
-- `read_collection_metadata()` e `write_collection_metadata()`: leem e gravam o `cmetadata` da collection em `langchain_pg_collection` (ADR 0004).
+- `read_collection_metadata()`, `write_collection_metadata()` e `collection_stats()`: leem e gravam o `cmetadata` da collection em `langchain_pg_collection` e contam os vetores gravados e sua dimensão (ADR 0004).
+- `short_error()` e `saida_tolerante()`: a mensagem de erro resumida e a saída tolerante a encoding, usadas pelos três scripts e pelo validador (ADR 0009).
 
 Os três arquivos obrigatórios mantêm seus papéis: `ingest.py` ingere, `search.py` monta a chain e `chat.py` conversa.
 
@@ -27,5 +28,5 @@ Os três arquivos obrigatórios mantêm seus papéis: `ingest.py` ingere, `searc
 ## Consequências
 
 - As regras ficam num lugar só e são testadas uma vez (`tests/test_config.py`).
-- `read_collection_metadata()` e `write_collection_metadata()` usam SQL direto na tabela interna `langchain_pg_collection`. Isso é aceitável porque o `langchain-postgres` está fixado em 0.0.15 (ADR 0002), mas precisa ser revisto se a biblioteca for atualizada.
+- `read_collection_metadata()`, `write_collection_metadata()` e `collection_stats()` usam SQL direto nas tabelas internas `langchain_pg_collection` e `langchain_pg_embedding`. Isso é aceitável porque o `langchain-postgres` está fixado em 0.0.15 (ADR 0002), mas precisa ser revisto se a biblioteca for atualizada.
 - Os testes chamam `load_settings(env={...})` com um dicionário, sem tocar no `.env` real.

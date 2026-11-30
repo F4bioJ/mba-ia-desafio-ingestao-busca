@@ -225,7 +225,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-São 169 testes, sem chamadas de API, que rodam em menos de 20 s. Os 3 testes de integração com o banco são pulados se o Postgres não estiver no ar.
+São 185 testes, sem chamadas de API, que rodam em cerca de 20 s. Os 5 testes de integração com o banco usam embeddings falsos e são pulados se o Postgres não estiver no ar.
 
 A validação ponta a ponta usa o banco e a API de verdade, e precisa da ingestão feita:
 
@@ -274,6 +274,8 @@ Configuração inválida no .env:
 Se as 5 tentativas falharem, a collection fica marcada como incompleta, e basta rodar `python src/ingest.py` de novo.
 
 **`models/embedding-001` devolve 404.** Esse modelo do `.env.example` original foi desligado pelo Google. Use `models/gemini-embedding-001`.
+
+**`pip install` falha no Windows com `No such file or directory`** num arquivo do pacote `openai`. O caminho completo passou de 260 caracteres, o limite padrão do Windows. Clone o repositório numa pasta mais curta (por exemplo `C:\dev\`) ou habilite caminhos longos no Windows (`LongPathsEnabled`) e recrie o venv.
 
 **PowerShell não deixa ativar o venv** (`execução de scripts foi desabilitada`). Libere só para a sessão atual:
 

@@ -38,5 +38,6 @@ Parâmetros:
 
 - As respostas do `gpt-6-luna` não são determinísticas, porque ele só aceita a `temperature` padrão. Nos testes, o conteúdo se manteve, mas a forma varia ("R$ 10.000.000,00" ou "O faturamento foi de R$ 10.000.000,00"). Por isso, o validador confere o valor, não a frase inteira, nas perguntas sobre o PDF.
 - Numa das execuções, o `gpt-6-luna` respondeu em inglês ("Grão Transporte S.A. was founded in 1931."). O prompt do enunciado não define o idioma e não pode ser alterado.
+- A regra que identifica os modelos de raciocínio da OpenAI é por prefixo (`o\d`, `gpt-5`, `gpt-6`). Um modelo da família que não seja de raciocínio, como o `gpt-5-chat-latest`, seria tratado como de raciocínio (sem `temperature` e com `reasoning_effort`). Só afeta quem trocar o modelo no `.env` para um desses, e a família gpt-5 tem desligamento marcado para 11/12/2026.
 - O `ChatGoogleGenerativeAI` 2.1.9 envia uma `temperature` padrão (0.7) mesmo quando o código não a define. Hoje o `gemini-3.5-flash-lite` a ignora. Se um modelo futuro passar a recusá-la, será preciso atualizar o SDK.
 - Os nomes de modelos mudam com frequência. A tabela acima vale para a data da consulta.
