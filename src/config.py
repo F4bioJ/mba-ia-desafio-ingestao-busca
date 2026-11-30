@@ -21,8 +21,6 @@ ROOT_DIR = Path(__file__).resolve().parent.parent
 DEFAULT_DATABASE_URL = "postgresql+psycopg://postgres:postgres@localhost:5432/rag"
 DEFAULT_COLLECTION_BASE = "documentos"
 DEFAULT_PDF = "document.pdf"
-DEFAULT_TEMPERATURE = 0.0
-DEFAULT_REASONING_EFFORT = "low"
 
 PROVIDERS = {
     "openai": {
@@ -42,11 +40,6 @@ PROVIDERS = {
 }
 REASONING_EFFORTS = ("none", "minimal", "low", "medium", "high", "xhigh", "max")
 TRUTHY = {"1", "true", "yes", "on", "sim", "s"}
-
-# Modelos de raciocínio da OpenAI recusam temperature diferente do padrão.
-_OPENAI_REASONING = re.compile(r"^(o\d|gpt-5|gpt-6)")
-# No Gemini, a temperature é ignorada a partir da geração 3.5 (Flash-Lite) e 3.6.
-_GEMINI_VERSION = re.compile(r"gemini-(\d+)(?:\.(\d+))?")
 
 
 def short_error(exc: BaseException) -> str:
@@ -78,8 +71,8 @@ class Settings:
     api_key_var: str
     embedding_model: str
     chat_model: str
-    temperature: float
-    reasoning_effort: Optional[str]
+    temperature: Optional[float]  # None = não envia
+    reasoning_effort: Optional[str]  # None = não envia
     database_url: str
     collection_base: str
     pdf_path: Path
@@ -129,7 +122,8 @@ def load_settings(
     problems: list[str] = []
     provider = _resolve_provider(env, problems)
 
-    temperature = DEFAULT_TEMPERATURE
+    # Parâmetros do LLM: vazio = não envia (o modelo usa os próprios padrões).
+    temperature: Optional[float] = None
     raw_temperature = _get(env, "LLM_TEMPERATURE")
     if raw_temperature:
         try:
@@ -137,8 +131,8 @@ def load_settings(
         except ValueError:
             problems.append(f"LLM_TEMPERATURE não é um número: '{raw_temperature}'.")
 
-    effort = _get(env, "OPENAI_REASONING_EFFORT", DEFAULT_REASONING_EFFORT).lower()
-    if effort not in REASONING_EFFORTS:
+    effort: Optional[str] = _get(env, "OPENAI_REASONING_EFFORT").lower() or None
+    if effort is not None and effort not in REASONING_EFFORTS:
         problems.append(
             f"OPENAI_REASONING_EFFORT inválido: '{effort}'. Use {', '.join(REASONING_EFFORTS)}."
         )
@@ -169,24 +163,17 @@ def load_settings(
 # --- modelos ----------------------------------------------------------------
 
 
-def accepts_temperature(provider: str, model: str) -> bool:
-    """Se o modelo aceita temperature definida pelo usuário."""
-    model = model.lower().removeprefix("models/")
-    if provider == "openai":
-        return not _OPENAI_REASONING.match(model)
-    match = _GEMINI_VERSION.match(model)
-    if not match:
-        return True
-    version = (int(match.group(1)), int(match.group(2) or 0))
-    return version < (3, 5)
-
-
 def chat_model_kwargs(settings: Settings) -> dict[str, Any]:
-    """Parâmetros do modelo de chat, sem os que o modelo recusa ou ignora."""
+    """Parâmetros do modelo de chat: só o que o .env define (ver docs/adr/0008).
+
+    Nada é deduzido do nome do modelo: a API não informa quais parâmetros cada
+    modelo aceita, e regras por nome erram com variantes e modelos novos. Quem
+    troca o modelo ajusta LLM_TEMPERATURE e OPENAI_REASONING_EFFORT junto.
+    """
     kwargs: dict[str, Any] = {"model": settings.chat_model}
-    if accepts_temperature(settings.provider, settings.chat_model):
+    if settings.temperature is not None:
         kwargs["temperature"] = settings.temperature
-    elif settings.provider == "openai":
+    if settings.provider == "openai" and settings.reasoning_effort:
         kwargs["reasoning_effort"] = settings.reasoning_effort
     return kwargs
 

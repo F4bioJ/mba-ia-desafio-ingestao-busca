@@ -7,7 +7,6 @@ import pytest
 import config
 from config import (
     ConfigError,
-    accepts_temperature,
     chat_model_kwargs,
     collection_name,
     get_chat_model,
@@ -102,8 +101,8 @@ def test_padroes_openai():
     s = settings_for(OPENAI_API_KEY="sk-x")
     assert s.embedding_model == "text-embedding-3-small"
     assert s.chat_model == "gpt-6-luna"
-    assert s.temperature == 0.0
-    assert s.reasoning_effort == "low"
+    assert s.temperature is None  # sem LLM_TEMPERATURE, não envia
+    assert s.reasoning_effort is None  # sem OPENAI_REASONING_EFFORT, não envia
     assert s.database_url == "postgresql+psycopg://postgres:postgres@localhost:5432/rag"
     assert s.collection_base == "documentos"
     assert s.debug is False
@@ -126,7 +125,7 @@ def test_variaveis_vazias_usam_o_padrao():
     assert s.embedding_model == "text-embedding-3-small"
     assert s.database_url.startswith("postgresql+psycopg://")
     assert s.collection_base == "documentos"
-    assert s.temperature == 0.0
+    assert s.temperature is None
 
 
 def test_modelos_configuraveis_pelo_env():
@@ -186,60 +185,60 @@ def test_collection_name_usa_o_nome_base_do_env():
     assert collection_name(s) == "meu_pdf_text_embedding_3_small"
 
 
-# --- temperature e raciocínio ----------------------------------------------
+# --- temperature e raciocínio: só o que o .env pede (ver docs/adr/0008) ------
+
+
+@pytest.mark.parametrize("env", [{"OPENAI_API_KEY": "sk-x"}, {"GOOGLE_API_KEY": "g-x"}])
+def test_sem_nada_no_env_so_vai_o_modelo(env):
+    """Vazio = não envia: o modelo usa os próprios padrões."""
+    s = settings_for(**env, LLM_TEMPERATURE="", OPENAI_REASONING_EFFORT="")
+    assert chat_model_kwargs(s) == {"model": s.chat_model}
 
 
 @pytest.mark.parametrize(
-    "provider, model, esperado",
+    "modelo", ["gpt-6-luna", "gpt-5-chat-latest", "gpt-4o-mini", "o3-mini", "gpt-7-sol"]
+)
+def test_parametros_nao_dependem_do_nome_do_modelo(modelo):
+    s = settings_for(
+        OPENAI_API_KEY="sk-x",
+        OPENAI_CHAT_MODEL=modelo,
+        LLM_TEMPERATURE="0.2",
+        OPENAI_REASONING_EFFORT="low",
+    )
+    assert chat_model_kwargs(s) == {"model": modelo, "temperature": 0.2, "reasoning_effort": "low"}
+
+
+@pytest.mark.parametrize("modelo", ["gemini-3.5-flash-lite", "gemini-2.5-flash-lite"])
+def test_temperature_do_env_vai_para_o_gemini(modelo):
+    s = settings_for(GOOGLE_API_KEY="g-x", GOOGLE_CHAT_MODEL=modelo, LLM_TEMPERATURE="0")
+    assert chat_model_kwargs(s) == {"model": modelo, "temperature": 0.0}
+
+
+def test_reasoning_effort_da_openai_nao_vai_para_o_gemini():
+    s = settings_for(LLM_PROVIDER="gemini", GOOGLE_API_KEY="g-x", OPENAI_REASONING_EFFORT="low")
+    assert "reasoning_effort" not in chat_model_kwargs(s)
+
+
+def test_reasoning_effort_aceita_maiusculas():
+    s = settings_for(OPENAI_API_KEY="sk-x", OPENAI_REASONING_EFFORT=" None ")
+    assert chat_model_kwargs(s)["reasoning_effort"] == "none"
+
+
+@pytest.mark.parametrize(
+    "chave, esperado",
     [
-        ("openai", "gpt-4o-mini", True),
-        ("openai", "gpt-4.1-mini", True),
-        ("openai", "gpt-5-nano", False),
-        ("openai", "gpt-6-luna", False),
-        ("openai", "gpt-5.6-luna", False),
-        ("openai", "o3-mini", False),
-        ("gemini", "gemini-2.5-flash-lite", True),
-        ("gemini", "gemini-3.1-flash-lite", True),
-        ("gemini", "gemini-3.5-flash-lite", False),
-        ("gemini", "gemini-3.6-flash", False),
-        ("gemini", "gemini-4-hydrogen", False),
+        ("OPENAI_API_KEY", {"model": "gpt-6-luna", "reasoning_effort": "low"}),
+        ("GOOGLE_API_KEY", {"model": "gemini-3.5-flash-lite"}),
     ],
 )
-def test_accepts_temperature(provider, model, esperado):
-    assert accepts_temperature(provider, model) is esperado
+def test_env_example_gera_parametros_aceitos_pelos_modelos_padrao(chave, esperado):
+    """O caminho do corretor: copiar o .env.example e preencher uma chave.
+    O gpt-6-luna recusa temperature=0 (HTTP 400), então ela não pode ir."""
+    from dotenv import dotenv_values
 
-
-def test_kwargs_do_gpt_6_luna_omitem_temperature_e_levam_reasoning_effort():
-    kwargs = chat_model_kwargs(settings_for(OPENAI_API_KEY="sk-x"))
-    assert "temperature" not in kwargs
-    assert kwargs["reasoning_effort"] == "low"
-    assert kwargs["model"] == "gpt-6-luna"
-
-
-def test_kwargs_de_modelo_openai_classico_levam_temperature_e_nao_reasoning():
-    kwargs = chat_model_kwargs(
-        settings_for(OPENAI_API_KEY="sk-x", OPENAI_CHAT_MODEL="gpt-4o-mini", LLM_TEMPERATURE="0.2")
-    )
-    assert kwargs["temperature"] == 0.2
-    assert "reasoning_effort" not in kwargs
-
-
-def test_kwargs_do_gemini_3_5_omitem_temperature():
-    kwargs = chat_model_kwargs(settings_for(GOOGLE_API_KEY="g-x"))
-    assert "temperature" not in kwargs
-    assert "reasoning_effort" not in kwargs
-
-
-def test_kwargs_do_gemini_2_5_levam_temperature():
-    kwargs = chat_model_kwargs(
-        settings_for(GOOGLE_API_KEY="g-x", GOOGLE_CHAT_MODEL="gemini-2.5-flash-lite")
-    )
-    assert kwargs["temperature"] == 0.0
-
-
-def test_reasoning_effort_configuravel():
-    s = settings_for(OPENAI_API_KEY="sk-x", OPENAI_REASONING_EFFORT="none")
-    assert chat_model_kwargs(s)["reasoning_effort"] == "none"
+    env = dotenv_values(ROOT_DIR / ".env.example")
+    env[chave] = "chave"
+    assert chat_model_kwargs(load_settings(env=env)) == esperado
 
 
 # --- factories (sem rede: só constroem os objetos) -------------------------
