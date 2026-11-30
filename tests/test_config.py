@@ -267,6 +267,14 @@ def test_factories_gemini():
     assert isinstance(llm, ChatGoogleGenerativeAI)
 
 
+def test_embeddings_gemini_nao_abre_canal_grpc_asyncio():
+    """O canal grpc_asyncio criado no construtor imprime um traceback do grpcio
+    quando é destruído no encerramento do Python. Com REST, nenhum é criado."""
+    emb = get_embeddings(settings_for(GOOGLE_API_KEY="g-x"))
+    assert "GrpcAsyncIO" not in type(emb.async_client.transport).__name__
+    assert "Grpc" not in type(emb.client.transport).__name__
+
+
 # --- leitura do .env --------------------------------------------------------
 
 

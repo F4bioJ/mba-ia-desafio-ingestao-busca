@@ -183,8 +183,11 @@ def get_embeddings(settings: Settings):
         return OpenAIEmbeddings(model=settings.embedding_model, api_key=settings.api_key)
     from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
+    # REST em vez do gRPC padrão: o construtor do 2.1.9 sempre abre um canal
+    # grpc_asyncio (nunca usado aqui), e a destruição dele no encerramento do
+    # Python imprime um traceback do grpcio ("... no attribute 'POLLER'").
     return GoogleGenerativeAIEmbeddings(
-        model=settings.embedding_model, google_api_key=settings.api_key
+        model=settings.embedding_model, google_api_key=settings.api_key, transport="rest"
     )
 
 
