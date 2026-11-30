@@ -27,6 +27,6 @@
 
 ## Consequências
 
-- Com a OpenAI, a ingestão leva cerca de 12 s. Com o free tier do Gemini, cerca de 70 a 80 s, por causa da espera pela cota, e termina sozinha.
+- Com a OpenAI, a ingestão leva cerca de 12 s. Com o free tier do Gemini, de 70 a 120 s, conforme as esperas pela cota (uma ou duas, de até 60 s), e termina sozinha.
 - O transporte REST vale só para os embeddings do Gemini. O chat do Gemini continua com o gRPC síncrono padrão, que não tem esse problema.
 - `is_transient`, `retry_after`, `wait_seconds` e o fluxo de lotes com fakes estão cobertos em `tests/test_ingest.py`, e o transporte REST em `tests/test_config.py`.

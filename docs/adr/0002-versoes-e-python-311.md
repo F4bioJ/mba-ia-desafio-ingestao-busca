@@ -20,5 +20,5 @@ O `requirements.txt` do repositório base fixa versões de 2025: `langchain` 0.3
 ## Consequências
 
 - O README pede Python 3.11 e mostra o comando para cada sistema (`python3.11 -m venv venv` e `py -3.11 -m venv venv`).
-- Algumas limitações dos SDKs fixados viram decisões explícitas: a `temperature` omitida em modelos de raciocínio (ADR 0008) e o transporte REST nos embeddings do Gemini (ADR 0010).
+- Algumas limitações dos SDKs fixados viram decisões explícitas: a `temperature` padrão que o SDK do Gemini sempre envia (ADR 0008) e o transporte REST nos embeddings do Gemini (ADR 0010).
 - O `pytest` não entra no `requirements.txt` de execução.

@@ -12,7 +12,7 @@ Criar `src/config.py`, importado pelos três scripts, com:
 
 - `load_settings(env=None, require_pdf=False)`: carrega o `.env` da raiz do repositório (independente da pasta de onde o script é chamado), aplica os padrões e devolve um `Settings` imutável. A chave fica com `repr=False` e não aparece em logs nem em tracebacks.
 - `ConfigError`: reúne **todos** os problemas encontrados (chave ausente, `LLM_PROVIDER` inválido, `LLM_TEMPERATURE` não numérica, `OPENAI_REASONING_EFFORT` inválido, PDF inexistente na ingestão) numa única mensagem.
-- `get_embeddings()` e `get_chat_model()`: as factories dos dois provedores. `chat_model_kwargs()` e `accepts_temperature()` decidem quais parâmetros vão para cada modelo (ADR 0008).
+- `get_embeddings()` e `get_chat_model()`: as factories dos dois provedores. `chat_model_kwargs()` monta os parâmetros do modelo de chat só com o que o `.env` define (ADR 0008).
 - `collection_name()` e `get_vector_store()`: o nome da collection por modelo e o `PGVector` com `use_jsonb=True`.
 - `read_collection_metadata()`, `write_collection_metadata()` e `collection_stats()`: leem e gravam o `cmetadata` da collection em `langchain_pg_collection` e contam os vetores gravados e sua dimensão (ADR 0004).
 - `short_error()` e `saida_tolerante()`: a mensagem de erro resumida e a saída tolerante a encoding, usadas pelos três scripts e pelo validador (ADR 0009).

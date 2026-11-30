@@ -77,11 +77,11 @@ O resto já vem preenchido com os padrões. Todas as variáveis:
 | `OPENAI_API_KEY` | | Chave da OpenAI. |
 | `OPENAI_EMBEDDING_MODEL` | `text-embedding-3-small` | Modelo de embedding da OpenAI. |
 | `OPENAI_CHAT_MODEL` | `gpt-6-luna` | Modelo de chat da OpenAI. |
-| `OPENAI_REASONING_EFFORT` | `low` | Esforço de raciocínio dos modelos `o*`, `gpt-5*` e `gpt-6*`. |
+| `OPENAI_REASONING_EFFORT` | vazio: não envia (o `.env.example` traz `low`) | Esforço de raciocínio (`none` a `max`). Só para modelos de raciocínio, como o `gpt-6-luna`. |
 | `GOOGLE_API_KEY` | | Chave do Google AI Studio. |
 | `GOOGLE_EMBEDDING_MODEL` | `models/gemini-embedding-001` | Modelo de embedding do Gemini. |
 | `GOOGLE_CHAT_MODEL` | `gemini-3.5-flash-lite` | Modelo de chat do Gemini. |
-| `LLM_TEMPERATURE` | `0` | Enviada só aos modelos que a aceitam (os padrões acima não aceitam). |
+| `LLM_TEMPERATURE` | vazio: não envia | Temperature do LLM, nos dois provedores. Deixe vazia com os modelos padrão. |
 | `DATABASE_URL` | `postgresql+psycopg://postgres:postgres@localhost:5432/rag` | Banco do `docker-compose.yml`. |
 | `PG_VECTOR_COLLECTION_NAME` | `documentos` | Nome base da collection. O nome final inclui o modelo: `documentos_text_embedding_3_small`. |
 | `PDF_PATH` | `document.pdf` | Caminho do PDF, relativo à raiz do repositório. |
@@ -95,6 +95,8 @@ Modelos padrão de cada provedor (consultados na documentação oficial em 2026-
 | Gemini | `models/gemini-embedding-001` | 3072 | `gemini-3.5-flash-lite` |
 
 O motivo de cada escolha está no [ADR 0008](docs/adr/0008-modelos-e-parametros.md).
+
+**Parâmetros do LLM.** Só vai para o modelo o que estiver preenchido no `.env`. O código não tenta deduzir pelo nome do modelo quais parâmetros ele aceita. O `.env.example` já traz a combinação certa para os modelos padrão: `LLM_TEMPERATURE` vazia (o `gpt-6-luna` recusa `0`) e `OPENAI_REASONING_EFFORT=low`. Ao trocar para um modelo da OpenAI sem raciocínio, como o `gpt-4o-mini`, esvazie o `OPENAI_REASONING_EFFORT` e, se quiser respostas mais estáveis, use `LLM_TEMPERATURE=0`.
 
 ## Execução
 
@@ -204,7 +206,7 @@ RESPOSTA: R$ 722.875.391,46
 
 Cada modelo de embedding tem a **própria collection** (`documentos_text_embedding_3_small`, `documentos_gemini_embedding_001`). Para trocar:
 
-1. Ajuste `LLM_PROVIDER` ou o modelo no `.env`.
+1. Ajuste `LLM_PROVIDER` ou o modelo no `.env`. Se trocar o modelo de chat, ajuste também `LLM_TEMPERATURE` e `OPENAI_REASONING_EFFORT` ao que ele aceita (ver [Configuração](#configuração)).
 2. Rode `python src/ingest.py` uma vez para o novo modelo.
 3. Rode `python src/chat.py`.
 
@@ -225,7 +227,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-São 185 testes, sem chamadas de API, que rodam em cerca de 20 s. Os 5 testes de integração com o banco usam embeddings falsos e são pulados se o Postgres não estiver no ar.
+São 182 testes, sem chamadas de API, que rodam em cerca de 20 s. Os 5 testes de integração com o banco usam embeddings falsos e são pulados se o Postgres não estiver no ar.
 
 A validação ponta a ponta usa o banco e a API de verdade, e precisa da ingestão feita:
 
@@ -263,7 +265,7 @@ Configuração inválida no .env:
 
 **Extensão `vector` ausente.** O serviço `bootstrap_vector_ext` cria a extensão quando o banco fica saudável (`docker compose logs bootstrap_vector_ext`). Mesmo sem ele, o `PGVector` cria a extensão na primeira ingestão. O compose do repositório base tinha um erro que impedia o bootstrap de rodar, corrigido aqui ([ADR 0012](docs/adr/0012-bootstrap-vector-ext.md)).
 
-**Rate limit do Gemini (429) na ingestão.** O free tier limita os embeddings a 30.000 tokens por minuto, menos do que o PDF inteiro. A ingestão espera o tempo que o servidor pede e continua sozinha, levando de 70 a 80 s:
+**Rate limit do Gemini (429) na ingestão.** O free tier limita os embeddings a 30.000 tokens por minuto, menos do que o PDF inteiro. A ingestão espera o tempo que o servidor pede e continua sozinha, levando de 70 a 120 s:
 
 ```text
   lote 3/4 gravado
@@ -272,6 +274,14 @@ Configuração inválida no .env:
 ```
 
 Se as 5 tentativas falharem, a collection fica marcada como incompleta, e basta rodar `python src/ingest.py` de novo.
+
+**`RESPOSTA: [erro ao consultar o modelo: BadRequestError: Error code: 400 ...]`.** O modelo recusou um parâmetro do `.env`, e a mensagem diz qual. Exemplo com `LLM_TEMPERATURE=0` no `gpt-6-luna`:
+
+```text
+RESPOSTA: [erro ao consultar o modelo: BadRequestError: Error code: 400 - {'error': {'message': "Unsupported value: 'temperature' does not support 0.0 with this model. ...
+```
+
+Esvazie a variável citada (`LLM_TEMPERATURE` ou `OPENAI_REASONING_EFFORT`) e abra o chat de novo.
 
 **`models/embedding-001` devolve 404.** Esse modelo do `.env.example` original foi desligado pelo Google. Use `models/gemini-embedding-001`.
 

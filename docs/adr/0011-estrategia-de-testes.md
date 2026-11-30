@@ -10,11 +10,11 @@ O projeto depende de três serviços externos: o Postgres, a API do provedor e o
 
 Dois níveis:
 
-1. **`pytest` sem rede** (`tests/`, 185 testes), com store, LLM, chain e entradas falsos, mais alguns testes de integração com o Postgres:
+1. **`pytest` sem rede** (`tests/`, 182 testes), com store, LLM, chain e entradas falsos, mais alguns testes de integração com o Postgres:
 
    | Arquivo | Testes | O que cobre |
    |---|---|---|
-   | `test_config.py` | 54 | `LLM_PROVIDER`, `ConfigError`, nome da collection, padrões, `temperature` por modelo, factories, transporte REST do Gemini, `short_error`, `saida_tolerante` |
+   | `test_config.py` | 51 | `LLM_PROVIDER`, `ConfigError`, nome da collection, padrões, parâmetros do LLM só a partir do `.env` (inclusive os gerados pelo `.env.example`), factories, transporte REST do Gemini, `short_error`, `saida_tolerante` |
    | `test_config_db.py` | 4 | leitura e escrita do `cmetadata` e contagem de vetores num Postgres real, com embeddings falsos |
    | `test_ingest.py` | 57 | splitter 1000/150, metadados, fingerprint, decisão de pular, lotes, retry, conferência no banco antes do `complete`, PDF ilegível |
    | `test_ingest_db.py` | 1 | a ingestão completa em duas collections com o mesmo PDF e modelo, sem uma sobrescrever a outra (Postgres real, embeddings falsos) |
