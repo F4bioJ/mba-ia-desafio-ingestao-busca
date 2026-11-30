@@ -8,7 +8,7 @@ from langchain_core.embeddings import DeterministicFakeEmbedding
 from tenacity import wait_none
 
 import ingest
-from config import load_settings
+from config import collection_name, load_settings
 from ingest import (
     BATCH_SIZE,
     add_in_batches,
@@ -123,8 +123,8 @@ def test_file_sha256(tmp_path):
 
 
 def test_fingerprint_estavel_para_a_mesma_entrada():
-    a = compute_fingerprint("sha", "openai", "text-embedding-3-small")
-    b = compute_fingerprint("sha", "openai", "text-embedding-3-small")
+    a = compute_fingerprint("sha", "openai", "text-embedding-3-small", "documentos_x")
+    b = compute_fingerprint("sha", "openai", "text-embedding-3-small", "documentos_x")
     assert a == b and len(a) == 64
 
 
@@ -136,10 +136,16 @@ def test_fingerprint_estavel_para_a_mesma_entrada():
         {"embedding_model": "text-embedding-3-large"},
         {"chunk_size": 800},
         {"chunk_overlap": 100},
+        {"collection": "outra_collection"},  # IDs únicos entre collections (a PK do id é global)
     ],
 )
 def test_fingerprint_muda_quando_a_entrada_muda(mudanca):
-    base = dict(pdf_sha256="sha", provider="openai", embedding_model="text-embedding-3-small")
+    base = dict(
+        pdf_sha256="sha",
+        provider="openai",
+        embedding_model="text-embedding-3-small",
+        collection="documentos_text_embedding_3_small",
+    )
     assert compute_fingerprint(**base) != compute_fingerprint(**{**base, **mudanca})
 
 
@@ -188,6 +194,9 @@ class FakeStore:
         if self.falhas:
             raise self.falhas.pop(0)
         return ids
+
+    def gravados(self):
+        return sum(len(c) for c in self.chamadas)
 
 
 class HttpError(Exception):
@@ -321,7 +330,9 @@ def settings():
 
 
 def test_pula_sem_instanciar_o_store(monkeypatch, settings, capsys):
-    fp = compute_fingerprint(file_sha256(settings.pdf_path), "openai", settings.embedding_model)
+    fp = compute_fingerprint(
+        file_sha256(settings.pdf_path), "openai", settings.embedding_model, collection_name(settings)
+    )
     monkeypatch.setattr(ingest, "load_settings", lambda **_: settings)
     monkeypatch.setattr(
         ingest, "read_collection_metadata",
@@ -349,8 +360,10 @@ def test_ingestao_completa_com_fakes(monkeypatch, settings, capsys):
 
     monkeypatch.setattr(ingest, "load_settings", lambda **_: settings)
     monkeypatch.setattr(ingest, "read_collection_metadata", lambda s: None)
-    monkeypatch.setattr(ingest, "get_embeddings", lambda s: DeterministicFakeEmbedding(size=8))
+    # Embeddings de 4 dimensões e banco dizendo 8: a dimensão gravada tem de vir do banco.
+    monkeypatch.setattr(ingest, "get_embeddings", lambda s: DeterministicFakeEmbedding(size=4))
     monkeypatch.setattr(ingest, "get_vector_store", fake_store)
+    monkeypatch.setattr(ingest, "collection_stats", lambda s: (store.gravados(), 8))
     monkeypatch.setattr(ingest, "write_collection_metadata", lambda s, d: gravado.append(d) or 1)
 
     assert ingest.ingest_pdf() == 0
@@ -375,7 +388,8 @@ def test_collection_existente_e_recriada(monkeypatch, settings):
 
     def fake_store(s, embeddings, *, pre_delete=False, collection_metadata=None):
         criacao["pre_delete"] = pre_delete
-        return FakeStore()
+        criacao["store"] = FakeStore()
+        return criacao["store"]
 
     monkeypatch.setattr(ingest, "load_settings", lambda **_: settings)
     monkeypatch.setattr(
@@ -383,10 +397,45 @@ def test_collection_existente_e_recriada(monkeypatch, settings):
     )
     monkeypatch.setattr(ingest, "get_embeddings", lambda s: DeterministicFakeEmbedding(size=8))
     monkeypatch.setattr(ingest, "get_vector_store", fake_store)
+    monkeypatch.setattr(ingest, "collection_stats", lambda s: (criacao["store"].gravados(), 8))
     monkeypatch.setattr(ingest, "write_collection_metadata", lambda s, d: 1)
 
     assert ingest.ingest_pdf() == 0
     assert criacao["pre_delete"] is True
+
+
+def _fluxo_com_banco(monkeypatch, settings, *, stats, rowcount, gravado):
+    store = FakeStore()
+    monkeypatch.setattr(ingest, "load_settings", lambda **_: settings)
+    monkeypatch.setattr(ingest, "read_collection_metadata", lambda s: None)
+    monkeypatch.setattr(ingest, "get_embeddings", lambda s: DeterministicFakeEmbedding(size=8))
+    monkeypatch.setattr(ingest, "get_vector_store", lambda *a, **k: store)
+    monkeypatch.setattr(ingest, "collection_stats", lambda s: stats(store))
+    monkeypatch.setattr(
+        ingest, "write_collection_metadata", lambda s, d: gravado.append(d) or rowcount
+    )
+
+
+def test_contagem_no_banco_diferente_falha_e_nao_marca_complete(monkeypatch, settings, capsys):
+    """Se os vetores não ficaram na collection (ex.: IDs de outra collection), não é complete."""
+    gravado = []
+    _fluxo_com_banco(monkeypatch, settings, stats=lambda st: (0, None), rowcount=1, gravado=gravado)
+
+    assert ingest.ingest_pdf() == 1
+    assert gravado == []
+    erro = capsys.readouterr().err
+    assert "0 vetores" in erro and "incomplete" in erro
+
+
+def test_cmetadata_nao_atualizado_falha(monkeypatch, settings, capsys):
+    gravado = []
+    _fluxo_com_banco(
+        monkeypatch, settings, stats=lambda st: (st.gravados(), 8), rowcount=0, gravado=gravado
+    )
+
+    assert ingest.ingest_pdf() == 1
+    assert len(gravado) == 1  # tentou gravar o complete, mas o UPDATE não alterou nada
+    assert "Ingestão concluída" not in capsys.readouterr().out
 
 
 def test_config_invalida_sai_com_codigo_1(monkeypatch, capsys):

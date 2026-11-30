@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, text
 
 from config import (
     collection_name,
+    collection_stats,
     get_vector_store,
     load_settings,
     read_collection_metadata,
@@ -69,5 +70,16 @@ def test_nome_da_collection_no_banco(settings):
             nomes = conn.execute(text("SELECT name FROM langchain_pg_collection")).scalars().all()
         engine.dispose()
         assert collection_name(settings) in nomes
+    finally:
+        store.delete_collection()
+
+
+def test_collection_stats_conta_vetores_e_dimensao(settings):
+    assert collection_stats(settings) == (0, None)  # collection inexistente
+    store = get_vector_store(settings, DeterministicFakeEmbedding(size=8))
+    try:
+        assert collection_stats(settings) == (0, None)  # existe, mas vazia
+        store.add_texts(["a", "b", "c"], ids=["x-1", "x-2", "x-3"])
+        assert collection_stats(settings) == (3, 8)
     finally:
         store.delete_collection()

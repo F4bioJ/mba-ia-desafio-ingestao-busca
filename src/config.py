@@ -258,6 +258,29 @@ def read_collection_metadata(settings: Settings) -> Optional[dict]:
     return row[0] or {}
 
 
+def collection_stats(settings: Settings) -> tuple[int, Optional[int]]:
+    """Vetores gravados na collection e a dimensão deles: (0, None) se vazia ou inexistente."""
+    from sqlalchemy import text
+
+    engine = _engine(settings)
+    try:
+        with engine.connect() as conn:
+            if conn.execute(text("SELECT to_regclass('langchain_pg_embedding')")).scalar() is None:
+                return 0, None
+            total, dim = conn.execute(
+                text(
+                    "SELECT count(e.id), max(vector_dims(e.embedding)) "
+                    "FROM langchain_pg_collection c "
+                    "LEFT JOIN langchain_pg_embedding e ON e.collection_id = c.uuid "
+                    "WHERE c.name = :n"
+                ),
+                {"n": collection_name(settings)},
+            ).one()
+    finally:
+        engine.dispose()
+    return int(total), dim
+
+
 def write_collection_metadata(settings: Settings, data: dict) -> int:
     """Substitui o cmetadata da collection. Devolve o número de linhas alteradas."""
     from sqlalchemy import text

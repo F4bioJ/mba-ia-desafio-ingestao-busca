@@ -27,6 +27,7 @@ from tenacity import Retrying, retry_if_exception, stop_after_attempt
 from config import (
     ConfigError,
     collection_name,
+    collection_stats,
     get_embeddings,
     get_vector_store,
     load_settings,
@@ -68,14 +69,21 @@ def compute_fingerprint(
     pdf_sha256: str,
     provider: str,
     embedding_model: str,
+    collection: str,
     chunk_size: int = CHUNK_SIZE,
     chunk_overlap: int = CHUNK_OVERLAP,
 ) -> str:
-    """Identifica o conteúdo da collection: PDF, modelo e parâmetros do chunking."""
+    """Identifica o conteúdo da collection: PDF, modelo, collection e parâmetros do chunking.
+
+    A collection entra porque os IDs dos chunks derivam do fingerprint e o id do
+    langchain_pg_embedding é chave primária global: sem ela, a mesma ingestão em
+    outra collection sobrescreveria as linhas da primeira (upsert por id).
+    """
     payload = {
         "pdf_sha256": pdf_sha256,
         "provider": provider,
         "embedding_model": embedding_model,
+        "collection": collection,
         "chunk_size": chunk_size,
         "chunk_overlap": chunk_overlap,
         "splitter": SPLITTER_ID,
@@ -237,7 +245,7 @@ def ingest_pdf(force: bool = False) -> int:
 
     nome = collection_name(settings)
     pdf_sha = file_sha256(settings.pdf_path)
-    fingerprint = compute_fingerprint(pdf_sha, settings.provider, settings.embedding_model)
+    fingerprint = compute_fingerprint(pdf_sha, settings.provider, settings.embedding_model, nome)
 
     try:
         atual = read_collection_metadata(settings)
@@ -297,8 +305,14 @@ def ingest_pdf(force: bool = False) -> int:
             chunk_ids(fingerprint, len(documentos)),
             on_batch=lambda i, total: print(f"  lote {i}/{total} gravado"),
         )
-        dimensao = len(embeddings.embed_query("dimensão"))
-        write_collection_metadata(
+        # Confere no banco o que ficou gravado (e lê a dimensão sem chamar a API de novo).
+        gravados, dimensao = collection_stats(settings)
+        if gravados != len(documentos):
+            return _erro(
+                f"A collection {nome} ficou com {gravados} vetores, esperado {len(documentos)}.\n"
+                f"Ela continua com status incomplete; rode `python src/ingest.py --force`."
+            )
+        alteradas = write_collection_metadata(
             settings,
             {
                 **metadata,
@@ -309,6 +323,11 @@ def ingest_pdf(force: bool = False) -> int:
                 "ingested_at": ingested_at,
             },
         )
+        if alteradas != 1:
+            return _erro(
+                f"Não foi possível marcar a collection {nome} como complete "
+                f"({alteradas} linhas alteradas). Rode `python src/ingest.py` de novo."
+            )
     except Exception as exc:
         return _erro(
             f"Falha na ingestão ({short_error(exc)}).\n"
