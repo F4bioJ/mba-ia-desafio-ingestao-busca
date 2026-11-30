@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional
@@ -46,6 +47,20 @@ TRUTHY = {"1", "true", "yes", "on", "sim", "s"}
 _OPENAI_REASONING = re.compile(r"^(o\d|gpt-5|gpt-6)")
 # No Gemini, a temperature é ignorada a partir da geração 3.5 (Flash-Lite) e 3.6.
 _GEMINI_VERSION = re.compile(r"gemini-(\d+)(?:\.(\d+))?")
+
+
+def short_error(exc: BaseException) -> str:
+    """Tipo e primeira linha da mensagem (as do Google trazem o objeto de quota inteiro)."""
+    linhas = str(exc).strip().splitlines()
+    return f"{type(exc).__name__}: {linhas[0] if linhas else ''}".rstrip(": ")
+
+
+def saida_tolerante() -> None:
+    """Com a saída redirecionada no Windows (cp1252), um caractere fora do encoding
+    viraria UnicodeEncodeError e derrubaria o script. Troca o caractere por '?'."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="replace")
 
 
 class ConfigError(Exception):

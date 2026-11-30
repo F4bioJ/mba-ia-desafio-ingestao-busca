@@ -287,3 +287,34 @@ def test_sem_env_explicito_le_o_dotenv_e_o_ambiente(monkeypatch):
     assert chamadas == [1]
     assert s.provider == "gemini"
     assert s.api_key == "g-do-ambiente"
+
+
+# --- utilitários de saída ---------------------------------------------------
+
+
+def test_short_error_fica_na_primeira_linha():
+    from config import short_error
+
+    erro = RuntimeError("429 quota excedida\nviolations {\n  quota_metric: x\n}")
+    assert short_error(erro) == "RuntimeError: 429 quota excedida"
+    assert short_error(ValueError()) == "ValueError"
+
+
+def test_saida_tolerante_reconfigura_stdout_e_stderr(monkeypatch):
+    import sys
+
+    from config import saida_tolerante
+
+    chamadas = []
+
+    class Stream:
+        def __init__(self, nome):
+            self.nome = nome
+
+        def reconfigure(self, **kwargs):
+            chamadas.append((self.nome, kwargs))
+
+    monkeypatch.setattr(sys, "stdout", Stream("out"))
+    monkeypatch.setattr(sys, "stderr", Stream("err"))
+    saida_tolerante()
+    assert chamadas == [("out", {"errors": "replace"}), ("err", {"errors": "replace"})]

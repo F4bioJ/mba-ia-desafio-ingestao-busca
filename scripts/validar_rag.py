@@ -20,7 +20,8 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from search import FRASE_PADRAO  # noqa: E402  (depois do sys.path)
+from config import saida_tolerante, short_error  # noqa: E402  (depois do sys.path)
+from search import FRASE_PADRAO  # noqa: E402
 
 
 @dataclass(frozen=True)
@@ -80,7 +81,7 @@ def executar(chain, casos=CASOS, print_fn=print) -> int:
             resposta = chain.invoke(caso.pergunta).strip()
             ok = caso.passou(resposta)
         except Exception as exc:
-            resposta = f"[erro: {type(exc).__name__}: {exc}]"
+            resposta = f"[erro: {short_error(exc)}]"
             ok = False
         segundos = time.perf_counter() - inicio
         aprovados += ok
@@ -109,9 +110,7 @@ def _parse_args(argv):
 
 
 def main(argv=None) -> int:
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+    saida_tolerante()
 
     args = _parse_args(argv)
     # O load_dotenv não sobrescreve variáveis já definidas, então isto vence o .env.

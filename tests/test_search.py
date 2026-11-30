@@ -225,6 +225,14 @@ def test_search_prompt_sem_pergunta_devolve_chain(fakes):
     assert chain.invoke("x").strip() == "10 milhões de reais."
 
 
+def test_search_prompt_erro_do_banco_mostra_so_a_primeira_linha(fakes, capsys):
+    fakes["metadata"] = RuntimeError("429 quota excedida\nviolations {\n  quota_metric: x\n}")
+    assert search_prompt() is None
+    erro = capsys.readouterr().err
+    assert "429 quota excedida" in erro
+    assert "quota_metric" not in erro
+
+
 def test_search_prompt_sem_collection_devolve_none(fakes, capsys):
     fakes["metadata"] = None
     assert search_prompt() is None

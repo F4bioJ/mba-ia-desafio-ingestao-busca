@@ -24,6 +24,7 @@ from config import (
     get_vector_store,
     load_settings,
     read_collection_metadata,
+    short_error,
 )
 
 PROMPT_TEMPLATE = """
@@ -140,7 +141,7 @@ def search_prompt(question=None, debug=None):
         metadata = read_collection_metadata(settings)
     except Exception as exc:
         _erro(
-            f"Não foi possível acessar o banco ({type(exc).__name__}: {exc}).\n"
+            f"Não foi possível acessar o banco ({short_error(exc)}).\n"
             "Confira se o Postgres está no ar (docker compose up -d) e a DATABASE_URL."
         )
         return None
@@ -160,7 +161,7 @@ def search_prompt(question=None, debug=None):
         store = get_vector_store(settings, embeddings)
         llm = get_chat_model(settings)
     except Exception as exc:
-        _erro(f"Falha ao iniciar o provedor {settings.provider} ({type(exc).__name__}: {exc}).")
+        _erro(f"Falha ao iniciar o provedor {settings.provider} ({short_error(exc)}).")
         return None
 
     chain = build_chain(store, llm, on_results=_print_results if debug else None)

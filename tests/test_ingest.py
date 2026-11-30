@@ -472,3 +472,23 @@ def test_falha_na_api_deixa_status_incompleto(monkeypatch, settings, capsys):
     assert ingest.ingest_pdf() == 1
     assert gravado == []
     assert "incomplete" in capsys.readouterr().err
+
+
+def test_pdf_ilegivel_sai_com_codigo_1_sem_traceback(monkeypatch, tmp_path, capsys):
+    falso = tmp_path / "quebrado.pdf"
+    falso.write_bytes(b"isto nao e um pdf")
+    s = load_settings(env={"OPENAI_API_KEY": "sk-fake", "PDF_PATH": str(falso)})
+    monkeypatch.setattr(ingest, "load_settings", lambda **_: s)
+    monkeypatch.setattr(ingest, "read_collection_metadata", lambda s: None)
+
+    assert ingest.ingest_pdf() == 1
+    erro = capsys.readouterr().err
+    assert "Não foi possível ler o PDF" in erro and "quebrado.pdf" in erro
+
+
+def test_main_usa_saida_tolerante(monkeypatch):
+    chamadas = []
+    monkeypatch.setattr(ingest, "saida_tolerante", lambda: chamadas.append("ok"))
+    monkeypatch.setattr(ingest, "ingest_pdf", lambda force=False: 0)
+    assert ingest.main([]) == 0
+    assert chamadas == ["ok"]

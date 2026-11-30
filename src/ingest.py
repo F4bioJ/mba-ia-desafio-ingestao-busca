@@ -32,6 +32,8 @@ from config import (
     get_vector_store,
     load_settings,
     read_collection_metadata,
+    saida_tolerante,
+    short_error,
     write_collection_metadata,
 )
 
@@ -184,12 +186,6 @@ def wait_seconds(exc: BaseException, attempt: int) -> float:
     return min(2 ** attempt, MAX_BACKOFF)
 
 
-def short_error(exc: BaseException) -> str:
-    """Tipo e primeira linha da mensagem (as do Google trazem o objeto inteiro)."""
-    linhas = str(exc).strip().splitlines()
-    return f"{type(exc).__name__}: {linhas[0] if linhas else ''}".rstrip(": ")
-
-
 def _wait_from_state(retry_state) -> float:
     return wait_seconds(retry_state.outcome.exception(), retry_state.attempt_number)
 
@@ -244,7 +240,10 @@ def ingest_pdf(force: bool = False) -> int:
         return _erro(str(exc))
 
     nome = collection_name(settings)
-    pdf_sha = file_sha256(settings.pdf_path)
+    try:
+        pdf_sha = file_sha256(settings.pdf_path)
+    except OSError as exc:
+        return _erro(f"Não foi possível ler o PDF {settings.pdf_path} ({short_error(exc)}).")
     fingerprint = compute_fingerprint(pdf_sha, settings.provider, settings.embedding_model, nome)
 
     try:
@@ -263,7 +262,10 @@ def ingest_pdf(force: bool = False) -> int:
         )
         return 0
 
-    paginas = PyPDFLoader(str(settings.pdf_path)).load()
+    try:
+        paginas = PyPDFLoader(str(settings.pdf_path)).load()
+    except Exception as exc:
+        return _erro(f"Não foi possível ler o PDF {settings.pdf_path} ({short_error(exc)}).")
     chunks = make_splitter().split_documents(paginas)
     if not chunks:
         return _erro(f"Nenhum texto extraído de {settings.pdf_path}.")
@@ -348,6 +350,7 @@ def ingest_pdf(force: bool = False) -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    saida_tolerante()
     parser = argparse.ArgumentParser(description="Ingere o PDF no PostgreSQL + pgVector.")
     parser.add_argument(
         "--force", action="store_true", help="refaz a ingestão mesmo sem mudanças no PDF"

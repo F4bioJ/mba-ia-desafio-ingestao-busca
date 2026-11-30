@@ -12,7 +12,7 @@ import argparse
 import os
 import sys
 
-from config import collection_name, load_settings
+from config import collection_name, load_settings, saida_tolerante, short_error
 from search import search_prompt
 
 EXIT_WORDS = {"sair", "exit", "quit"}
@@ -51,7 +51,7 @@ def run_chat(chain, input_fn=input, print_fn=print) -> None:
             print_fn(f"\n{DESPEDIDA}")
             return
         except Exception as exc:
-            resposta = f"[erro ao consultar o modelo: {type(exc).__name__}: {exc}]"
+            resposta = f"[erro ao consultar o modelo: {short_error(exc)}]"
         print_fn(f"RESPOSTA: {resposta}\n")
 
 
@@ -65,16 +65,8 @@ def _parse_args(argv):
     return parser.parse_args(argv)
 
 
-def _saida_tolerante() -> None:
-    """Com a saída redirecionada no Windows (cp1252), um caractere fora do encoding
-    viraria UnicodeEncodeError e derrubaria o chat. Troca o caractere por '?'."""
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
-
-
 def main(argv=None) -> int:
-    _saida_tolerante()
+    saida_tolerante()
     args = _parse_args(argv)
     if args.debug:
         # O load_dotenv não sobrescreve variáveis já definidas, então isto vence o .env.

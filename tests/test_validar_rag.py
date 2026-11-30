@@ -107,3 +107,14 @@ def test_executar_trata_erro_da_chain_como_falha_e_segue():
 
     assert aprovados == 1
     assert "RuntimeError" in "\n".join(saida)
+
+
+def test_main_usa_saida_tolerante_e_sai_com_1_sem_chain(monkeypatch, capsys):
+    import search
+    import validar_rag
+
+    chamadas = []
+    monkeypatch.setattr(validar_rag, "saida_tolerante", lambda: chamadas.append("ok"))
+    monkeypatch.setattr(search, "search_prompt", lambda: None)
+    assert validar_rag.main([]) == 1
+    assert chamadas == ["ok"]

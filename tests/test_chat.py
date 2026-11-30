@@ -128,6 +128,17 @@ def test_erro_na_chain_nao_derruba_o_loop():
     assert "RESPOSTA: resposta para ok\n" in saida.linhas
 
 
+def test_erro_de_varias_linhas_aparece_so_na_primeira():
+    erro = RuntimeError("429 quota excedida\nviolations {\n  quota_metric: x\n}")
+    chain = FakeChain(erro_em={"falha": erro})
+    saida = Saida()
+
+    run_chat(chain, input_fn=entradas("falha", "sair"), print_fn=saida)
+
+    assert "RESPOSTA: [erro ao consultar o modelo: RuntimeError: 429 quota excedida]\n" in saida.linhas
+    assert "quota_metric" not in saida.texto
+
+
 def test_sem_memoria_cada_pergunta_vai_sozinha_para_a_chain():
     chain = FakeChain()
     run_chat(chain, input_fn=entradas("primeira", "segunda", "sair"), print_fn=Saida())
@@ -193,7 +204,7 @@ def test_saida_redirecionada_em_cp1252_nao_quebra_com_caractere_fora_do_encoding
     codigo = (
         "import sys, io; "
         "sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding='cp1252'); "
-        "import chat; chat._saida_tolerante(); print('RESPOSTA: ≈ 10 milhões 🚀'); "
+        "import config; config.saida_tolerante(); print('RESPOSTA: ≈ 10 milhões 🚀'); "
         "sys.stderr.write('ok')"
     )
     r = subprocess.run(
