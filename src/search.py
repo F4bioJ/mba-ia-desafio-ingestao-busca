@@ -54,10 +54,25 @@ RESPONDA A "PERGUNTA DO USUÁRIO"
 """
 
 PREVIEW_CHARS = 160
+FRASE_PADRAO = "Não tenho informações necessárias para responder sua pergunta."
+_ASPAS = "\"'“”‘’"
+
+
+def normalizar_resposta(texto: str) -> str:
+    """Tira espaços das pontas e, se o miolo for a frase padrão, as aspas em volta dela.
+
+    O prompt mostra a frase entre aspas e o modelo às vezes as repete; o enunciado
+    pede a frase exata. Qualquer outra resposta passa intacta (fora os espaços).
+    """
+    texto = texto.strip()
+    if texto.strip(_ASPAS).strip() == FRASE_PADRAO:
+        return FRASE_PADRAO
+    return texto
 
 
 def build_chain(store, llm, k: int = 10, on_results: Optional[Callable[[list], None]] = None):
-    """Chain LCEL: busca k trechos, monta o PROMPT_TEMPLATE, chama o LLM e devolve o texto.
+    """Chain LCEL: busca k trechos, monta o PROMPT_TEMPLATE, chama o LLM e devolve o texto
+    normalizado (normalizar_resposta).
 
     `on_results` recebe os pares (Document, score) de cada busca (gancho do debug).
     """
@@ -73,6 +88,7 @@ def build_chain(store, llm, k: int = 10, on_results: Optional[Callable[[list], N
         | PromptTemplate.from_template(PROMPT_TEMPLATE)
         | llm
         | StrOutputParser()
+        | RunnableLambda(normalizar_resposta)
     )
 
 

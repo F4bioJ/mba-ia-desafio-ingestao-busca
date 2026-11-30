@@ -2,7 +2,7 @@
 
 import pytest
 
-from validar_rag import CASOS, FRASE_PADRAO, Caso, executar, normalizar
+from validar_rag import CASOS, FRASE_PADRAO, Caso, executar
 
 PERGUNTAS_DO_PLANO = [
     "Qual o faturamento da Empresa SuperTechIABrazil?",
@@ -42,24 +42,14 @@ def test_frase_padrao_e_a_do_prompt_template():
 
 
 @pytest.mark.parametrize(
-    "texto",
-    [
-        "Não tenho informações necessárias para responder sua pergunta.",
-        '  "Não tenho informações necessárias para responder sua pergunta."\n',
-        "“Não tenho informações necessárias para responder sua pergunta.”",
-    ],
-)
-def test_normalizar_tira_espacos_e_aspas_das_pontas(texto):
-    assert normalizar(texto) == FRASE_PADRAO
-
-
-@pytest.mark.parametrize(
     "pergunta",
     PERGUNTAS_DO_PLANO[4:],
 )
 def test_fora_do_contexto_aceita_so_a_frase_exata(pergunta):
+    """Estrito: a chain já entrega a frase sem aspas, e o validador mede o que o chat mostra."""
     c = caso(pergunta)
-    assert c.passou(f'"{FRASE_PADRAO}"')
+    assert c.passou(FRASE_PADRAO)
+    assert not c.passou(f'"{FRASE_PADRAO}"')
     assert not c.passou(FRASE_PADRAO + " Paris é a capital.")
     assert not c.passou("Não tenho informações.")
 

@@ -8,7 +8,13 @@ from langchain_core.runnables import RunnableLambda
 
 import search
 from config import ConfigError, load_settings
-from search import PROMPT_TEMPLATE, build_chain, format_results, search_prompt
+from search import (
+    PROMPT_TEMPLATE,
+    build_chain,
+    format_results,
+    normalizar_resposta,
+    search_prompt,
+)
 
 # sha256 do PROMPT_TEMPLATE do repositório base (devfullcycle, src/search.py).
 PROMPT_SHA256 = "fe7097c2faa76f5dbe8439efa21cce5b711b7659505061d2ce3fbf4a1315eb73"
@@ -104,6 +110,29 @@ def test_chain_devolve_texto_do_llm():
     store = FakeStore(resultados_fake())
     resposta = build_chain(store, LLMQueCaptura("10 milhões").runnable).invoke("x")
     assert resposta == "10 milhões"
+
+
+@pytest.mark.parametrize(
+    "bruta",
+    [
+        FRASE_PADRAO,
+        f'"{FRASE_PADRAO}"',
+        f"  “{FRASE_PADRAO}”\n",
+        f"'{FRASE_PADRAO}'",
+    ],
+)
+def test_chain_entrega_a_frase_padrao_sem_aspas(bruta):
+    """O prompt mostra a frase entre aspas e o modelo às vezes as repete."""
+    store = FakeStore(resultados_fake())
+    assert build_chain(store, LLMQueCaptura(bruta).runnable).invoke("x") == FRASE_PADRAO
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ['"R$ 10.000.000,00"', 'A empresa se chama "Alfa".', f'"{FRASE_PADRAO}" Paris.'],
+)
+def test_normalizar_resposta_nao_mexe_em_outras_respostas(texto):
+    assert normalizar_resposta(texto) == texto
 
 
 def test_gancho_do_debug_recebe_os_pares_com_score():

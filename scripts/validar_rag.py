@@ -20,13 +20,7 @@ from typing import Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-FRASE_PADRAO = "Não tenho informações necessárias para responder sua pergunta."
-ASPAS = "\"'“”‘’"
-
-
-def normalizar(texto: str) -> str:
-    """Tira espaços e aspas das pontas (o modelo às vezes repete as aspas do prompt)."""
-    return texto.strip().strip(ASPAS).strip()
+from search import FRASE_PADRAO  # noqa: E402  (depois do sys.path)
 
 
 @dataclass(frozen=True)
@@ -41,7 +35,8 @@ def _contem(valor: str) -> Callable[[str], bool]:
 
 
 def _frase_padrao(resposta: str) -> bool:
-    return normalizar(resposta) == FRASE_PADRAO
+    # Estrito: compara o mesmo texto que o chat mostra (a chain já normaliza).
+    return resposta == FRASE_PADRAO
 
 
 def _dez_milhoes(resposta: str) -> bool:
