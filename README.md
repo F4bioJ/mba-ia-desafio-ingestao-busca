@@ -43,7 +43,7 @@ flowchart LR
 | `src/chat.py` | Chat no terminal (`PERGUNTA:` / `RESPOSTA:`) até `sair`. |
 | `src/config.py` | Configuração compartilhada: lê e valida o `.env`, escolhe o provedor e monta embeddings, LLM e PGVector. |
 | `scripts/validar_rag.py` | Validação ponta a ponta com 7 perguntas conhecidas. |
-| `tests/` | Testes `pytest`, sem rede. |
+| `tests/` | Testes `pytest`, sem rede ([catálogo](tests/README.md)). |
 | `docs/adr/` | Registros das decisões de arquitetura. |
 
 ## Pré-requisitos
@@ -227,7 +227,19 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-São 182 testes, sem chamadas de API, que rodam em cerca de 20 s. Os 5 testes de integração com o banco usam embeddings falsos e são pulados se o Postgres não estiver no ar.
+São 185 testes, sem chamadas de API, que rodam em cerca de 20 s. Os 5 testes de integração com o banco usam embeddings falsos e são pulados se o Postgres não estiver no ar.
+
+| Arquivo | Testes | O que cobre |
+|---|---|---|
+| `test_config.py` | 51 | escolha do provedor, validação do `.env`, modelos padrão, nome da collection, parâmetros enviados ao LLM, montagem de embeddings e LLM |
+| `test_config_db.py` | 4 | status da ingestão no `cmetadata` e contagem de vetores, no Postgres real |
+| `test_ingest.py` | 57 | chunks de 1000/150, metadados, fingerprint e decisão de pular, lotes e retry, conferência no banco antes de marcar a ingestão como completa, erros sem traceback |
+| `test_ingest_db.py` | 1 | duas collections com o mesmo PDF sem uma sobrescrever a outra, no Postgres real |
+| `test_search.py` | 31 | `k=10`, prompt idêntico ao do enunciado, montagem do CONTEXTO, frase padrão sem aspas, modo debug, mensagens de erro |
+| `test_chat.py` | 25 | formato `PERGUNTA:` / `RESPOSTA:`, linha vazia, `sair`, EOF, Ctrl+C, erro que não derruba o loop |
+| `test_validar_rag.py` | 16 | critérios e laço da validação ponta a ponta |
+
+O catálogo completo, com cada grupo de testes ligado ao requisito do enunciado e ao ADR correspondente, está em [`tests/README.md`](tests/README.md). Para listar os nomes de todos os testes: `pytest --collect-only -q`.
 
 A validação ponta a ponta usa o banco e a API de verdade, e precisa da ingestão feita:
 
