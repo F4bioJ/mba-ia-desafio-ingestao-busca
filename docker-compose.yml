@@ -23,10 +23,14 @@ services:
       postgres:
         condition: service_healthy
     entrypoint: ["/bin/sh", "-c"]
-    command: >
-      PGPASSWORD=postgres
-      psql "postgresql://postgres@postgres:5432/rag" -v ON_ERROR_STOP=1
-      -c "CREATE EXTENSION IF NOT EXISTS vector;"
+    # Lista com um único item: o sh -c precisa receber o comando inteiro como
+    # uma string só. Com `command: >` o Compose divide o texto em palavras e o
+    # sh executa apenas `PGPASSWORD=postgres`, saindo com 0 sem criar a extensão.
+    command:
+      - >-
+        PGPASSWORD=postgres
+        psql "postgresql://postgres@postgres:5432/rag" -v ON_ERROR_STOP=1
+        -c "CREATE EXTENSION IF NOT EXISTS vector;"
     restart: "no"
 
 volumes:
