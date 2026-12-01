@@ -10,7 +10,7 @@ O projeto depende de três serviços externos: o Postgres, a API do provedor e o
 
 Dois níveis:
 
-1. **`pytest` sem rede** (`tests/`, 182 testes), com store, LLM, chain e entradas falsos, mais alguns testes de integração com o Postgres:
+1. **`pytest` sem rede** (`tests/`, 185 testes), com store, LLM, chain e entradas falsos, mais alguns testes de integração com o Postgres:
 
    | Arquivo | Testes | O que cobre |
    |---|---|---|
@@ -19,8 +19,8 @@ Dois níveis:
    | `test_ingest.py` | 57 | splitter 1000/150, metadados, fingerprint, decisão de pular, lotes, retry, conferência no banco antes do `complete`, PDF ilegível |
    | `test_ingest_db.py` | 1 | a ingestão completa em duas collections com o mesmo PDF e modelo, sem uma sobrescrever a outra (Postgres real, embeddings falsos) |
    | `test_search.py` | 31 | `k == 10`, montagem do CONTEXTO, `PROMPT_TEMPLATE` intacto, frase padrão sem aspas, gancho do debug |
-   | `test_chat.py` | 23 | formato `PERGUNTA:` / `RESPOSTA:`, linha vazia, `sair`, EOF, Ctrl+C, erro que não derruba o loop |
-   | `test_validar_rag.py` | 15 | critérios e laço do validador ponta a ponta |
+   | `test_chat.py` | 25 | formato `PERGUNTA:` / `RESPOSTA:`, linha vazia, `sair`, EOF, Ctrl+C, erro que não derruba o loop |
+   | `test_validar_rag.py` | 16 | critérios e laço do validador ponta a ponta |
 
    Os testes de `test_config_db.py` e `test_ingest_db.py` têm o marcador `integration` e são pulados se o banco não responder.
 

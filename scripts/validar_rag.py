@@ -116,18 +116,17 @@ def main(argv=None) -> int:
     # O load_dotenv não sobrescreve variáveis já definidas, então isto vence o .env.
     if args.provider:
         os.environ["LLM_PROVIDER"] = args.provider
-    if args.debug:
-        os.environ["DEBUG"] = "true"
 
     from chat import header
     from search import search_prompt
 
-    chain = search_prompt()
+    # --debug liga o modo debug; sem a flag, None deixa o search_prompt usar o DEBUG do .env.
+    chain = search_prompt(debug=True if args.debug else None)
     if not chain:
         print("Não foi possível iniciar a validação. Verifique os erros acima.")
         return 1
 
-    print(header() + "\n")
+    print(header(debug=args.debug) + "\n")
     aprovados = executar(chain)
     return 0 if aprovados == len(CASOS) else 1
 

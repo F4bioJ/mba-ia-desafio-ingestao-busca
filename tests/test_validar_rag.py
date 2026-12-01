@@ -1,5 +1,7 @@
 """Testes dos critérios e do laço do scripts/validar_rag.py, sem rede e sem banco."""
 
+import os
+
 import pytest
 
 from validar_rag import CASOS, FRASE_PADRAO, Caso, executar
@@ -115,6 +117,24 @@ def test_main_usa_saida_tolerante_e_sai_com_1_sem_chain(monkeypatch, capsys):
 
     chamadas = []
     monkeypatch.setattr(validar_rag, "saida_tolerante", lambda: chamadas.append("ok"))
-    monkeypatch.setattr(search, "search_prompt", lambda: None)
+    monkeypatch.setattr(search, "search_prompt", lambda **k: None)
     assert validar_rag.main([]) == 1
     assert chamadas == ["ok"]
+
+
+def test_main_debug_vai_para_a_chain_sem_alterar_o_ambiente(monkeypatch):
+    import search
+    import validar_rag
+
+    monkeypatch.delenv("DEBUG", raising=False)
+    visto = {}
+
+    def fake_search_prompt(question=None, debug=None):
+        visto["debug"] = debug
+        return None
+
+    monkeypatch.setattr(validar_rag, "saida_tolerante", lambda: None)
+    monkeypatch.setattr(search, "search_prompt", fake_search_prompt)
+    validar_rag.main(["--debug"])
+    assert visto["debug"] is True
+    assert "DEBUG" not in os.environ

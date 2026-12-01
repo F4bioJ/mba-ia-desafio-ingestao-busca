@@ -9,7 +9,6 @@ Encerra com 'sair', 'exit', 'quit', Ctrl+C ou Ctrl+D/Ctrl+Z. Ver docs/adr/0009.
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 
 from config import collection_name, load_settings, saida_tolerante, short_error
@@ -19,12 +18,15 @@ EXIT_WORDS = {"sair", "exit", "quit"}
 DESPEDIDA = "Até logo."
 
 
-def header() -> str:
-    """Provedor, modelos e collection em uso (sem a chave)."""
+def header(debug: bool = False) -> str:
+    """Provedor, modelos e collection em uso (sem a chave).
+
+    `debug=True` indica o modo debug pedido por --debug; sem ele, vale o DEBUG do .env.
+    """
     s = load_settings()
     linhas = [
         f"Chat RAG · provedor {s.provider} · chat {s.chat_model} · embeddings {s.embedding_model}",
-        f"Collection {collection_name(s)}" + (" · modo debug ativo" if s.debug else ""),
+        f"Collection {collection_name(s)}" + (" · modo debug ativo" if debug or s.debug else ""),
     ]
     return "\n".join(linhas)
 
@@ -68,17 +70,14 @@ def _parse_args(argv):
 def main(argv=None) -> int:
     saida_tolerante()
     args = _parse_args(argv)
-    if args.debug:
-        # O load_dotenv não sobrescreve variáveis já definidas, então isto vence o .env.
-        os.environ["DEBUG"] = "true"
-
-    chain = search_prompt()
+    # --debug liga o modo debug; sem a flag, None deixa o search_prompt usar o DEBUG do .env.
+    chain = search_prompt(debug=True if args.debug else None)
 
     if not chain:
         print("Não foi possível iniciar o chat. Verifique os erros de inicialização.")
         return 1
 
-    print(header() + "\n")
+    print(header(debug=args.debug) + "\n")
     run_chat(chain)
     return 0
 

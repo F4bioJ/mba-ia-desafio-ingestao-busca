@@ -154,7 +154,7 @@ def sem_debug(monkeypatch):
 
 
 def test_main_sem_chain_avisa_e_sai_com_erro(monkeypatch, capsys, sem_debug):
-    monkeypatch.setattr(chat, "search_prompt", lambda: None)
+    monkeypatch.setattr(chat, "search_prompt", lambda **k: None)
     monkeypatch.setattr(chat, "run_chat", lambda *a, **k: pytest.fail("não deveria abrir o chat"))
 
     assert chat.main([]) == 1
@@ -164,38 +164,45 @@ def test_main_sem_chain_avisa_e_sai_com_erro(monkeypatch, capsys, sem_debug):
 def test_main_abre_o_chat_com_a_chain(monkeypatch, sem_debug):
     chain = FakeChain()
     recebido = {}
-    monkeypatch.setattr(chat, "search_prompt", lambda: chain)
-    monkeypatch.setattr(chat, "header", lambda: "cabeçalho")
+    monkeypatch.setattr(chat, "search_prompt", lambda **k: chain)
+    monkeypatch.setattr(chat, "header", lambda **k: "cabeçalho")
     monkeypatch.setattr(chat, "run_chat", lambda c, **k: recebido.setdefault("chain", c))
 
     assert chat.main([]) == 0
     assert recebido["chain"] is chain
 
 
-def test_main_debug_liga_a_variavel_debug(monkeypatch, sem_debug):
-    vista = {}
+def _captura_main(monkeypatch, argv):
+    """Roda chat.main com fakes e devolve o debug pedido à chain e ao cabeçalho."""
+    visto = {}
 
-    def fake_search_prompt():
-        vista["DEBUG"] = os.environ.get("DEBUG")
-        return None
+    def fake_search_prompt(question=None, debug=None):
+        visto["search_prompt"] = debug
+        return FakeChain()
 
-    monkeypatch.setattr(chat, "search_prompt", fake_search_prompt)
-
-    chat.main(["--debug"])
-    assert vista["DEBUG"] == "true"
-
-
-def test_main_sem_debug_nao_mexe_na_variavel(monkeypatch, sem_debug):
-    vista = {}
-
-    def fake_search_prompt():
-        vista["DEBUG"] = os.environ.get("DEBUG")
-        return None
+    def fake_header(debug=False):
+        visto["header"] = debug
+        return "cabeçalho"
 
     monkeypatch.setattr(chat, "search_prompt", fake_search_prompt)
+    monkeypatch.setattr(chat, "header", fake_header)
+    monkeypatch.setattr(chat, "run_chat", lambda *a, **k: None)
+    assert chat.main(argv) == 0
+    return visto
 
-    chat.main([])
-    assert vista["DEBUG"] is None
+
+def test_main_debug_liga_o_debug_da_chain_e_do_cabecalho(monkeypatch, sem_debug):
+    assert _captura_main(monkeypatch, ["--debug"]) == {"search_prompt": True, "header": True}
+
+
+def test_main_sem_debug_deixa_a_decisao_para_o_env(monkeypatch, sem_debug):
+    """None = search_prompt usa o DEBUG do .env."""
+    assert _captura_main(monkeypatch, []) == {"search_prompt": None, "header": False}
+
+
+def test_main_debug_nao_altera_o_ambiente(monkeypatch, sem_debug):
+    _captura_main(monkeypatch, ["--debug"])
+    assert "DEBUG" not in os.environ
 
 
 def test_saida_redirecionada_em_cp1252_nao_quebra_com_caractere_fora_do_encoding():
@@ -232,6 +239,16 @@ def test_cabecalho_mostra_provedor_modelos_e_collection(monkeypatch):
     assert "text-embedding-3-small" in texto
     assert "documentos_text_embedding_3_small" in texto
     assert "sk-teste" not in texto
+
+
+def test_cabecalho_indica_modo_debug_pedido_pela_linha_de_comando(monkeypatch):
+    from config import load_settings
+
+    settings = load_settings({"LLM_PROVIDER": "openai", "OPENAI_API_KEY": "sk-teste"})
+    monkeypatch.setattr(chat, "load_settings", lambda: settings)
+
+    assert "debug" not in chat.header().lower()
+    assert "debug" in chat.header(debug=True).lower()
 
 
 def test_cabecalho_indica_modo_debug(monkeypatch):
